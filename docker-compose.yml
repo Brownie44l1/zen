@@ -1,0 +1,78 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: zen-caddy
+    command: ["caddy", "run", "--config", "/etc/caddy/caddy.json"]
+    ports:
+      - "80:80"
+    volumes:
+      - ./infra/caddy.json:/etc/caddy/caddy.json:ro
+    networks:
+      control-net:
+        ipv4_address: 172.30.0.10
+        aliases:
+          - caddy-control
+      app-net:
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    container_name: zen-web
+    networks:
+      control-net:
+        ipv4_address: 172.30.0.12
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: zen-api
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - zen-data:/data
+    environment:
+      - BIND_HOST=172.30.0.11
+      - PORT=3000
+      - DATA_DIR=/data
+      - WORK_DIR=/tmp/zen-builds
+      - CADDY_ADMIN_URL=http://172.30.0.10:2019
+      - APP_NETWORK=zen-app-net
+      - APP_DOMAIN=localhost
+      - APP_INTERNAL_PORT=3000
+      - BUILDKIT_HOST=docker-container://buildkit
+    depends_on:
+      - caddy
+      - buildkit
+    networks:
+      control-net:
+        ipv4_address: 172.30.0.11
+        aliases:
+          - api-control
+      app-net:
+    restart: unless-stopped
+
+  buildkit:
+    image: moby/buildkit:latest
+    container_name: buildkit
+    privileged: true
+    networks:
+      control-net:
+        ipv4_address: 172.30.0.13
+    restart: unless-stopped
+
+volumes:
+  zen-data:
+
+networks:
+  control-net:
+    name: zen-control-net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  app-net:
+    name: zen-app-net
+    driver: bridge

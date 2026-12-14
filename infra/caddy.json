@@ -1,0 +1,57 @@
+{
+  "admin": {
+    "listen": "172.30.0.10:2019",
+    "origins": ["172.30.0.10:2019", "caddy-control:2019"]
+  },
+  "apps": {
+    "http": {
+      "servers": {
+        "srv0": {
+          "listen": [":80"],
+          "routes": [
+            {
+              "@id": "zen-platform-api",
+              "match": [
+                {
+                  "host": ["localhost", "127.0.0.1"],
+                  "path": ["/api/*"]
+                }
+              ],
+              "handle": [
+                {
+                  "handler": "reverse_proxy",
+                  "flush_interval": -1,
+                  "upstreams": [
+                    {
+                      "dial": "172.30.0.11:3000"
+                    }
+                  ]
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "@id": "zen-platform-web",
+              "match": [
+                {
+                  "host": ["localhost", "127.0.0.1"]
+                }
+              ],
+              "handle": [
+                {
+                  "handler": "reverse_proxy",
+                  "upstreams": [
+                    {
+                      "dial": "web:80"
+                    }
+                  ]
+                }
+              ],
+              "terminal": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}
